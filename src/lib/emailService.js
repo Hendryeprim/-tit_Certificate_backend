@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { prisma } from './prisma.js';
@@ -5,9 +6,13 @@ import { getPdfFilePath, generateAndSavePdf } from './pdfService.js';
 
 let transporter = null;
 
+export function isSmtpConfigured() {
+  return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+}
+
 function getTransporter() {
   if (transporter) return transporter;
-  if (!env.SMTP_HOST || !env.SMTP_USER) {
+  if (!isSmtpConfigured()) {
     return null;
   }
   transporter = nodemailer.createTransport({
@@ -26,7 +31,7 @@ function getTransporter() {
  * Enqueues a certificate email job into the PostgreSQL retry queue.
  */
 export async function enqueueCertificateEmail(certificateId, toEmail) {
-  return prisma.emailJob.create({
+  const job = await prisma.emailJob.create({
     data: {
       certificateId,
       toEmail: toEmail.trim().toLowerCase(),
@@ -34,6 +39,9 @@ export async function enqueueCertificateEmail(certificateId, toEmail) {
       nextRunAt: new Date()
     }
   });
+  // Trigger immediate send attempt in background
+  processEmailQueue().catch((err) => console.error('[EmailQueue] Immediate send error:', err.message));
+  return job;
 }
 
 /**
@@ -86,7 +94,7 @@ export async function processEmailQueue() {
       if (!cert) continue;
 
       let pdfPath = getPdfFilePath(cert.certId, cert.version);
-      if (!cert.pdfUrl) {
+      if (!fs.existsSync(pdfPath)) {
         try {
           await generateAndSavePdf(cert, setting);
         } catch {
@@ -96,7 +104,7 @@ export async function processEmailQueue() {
 
       const verifyUrl = `${(setting?.verifyBaseUrl || 'http://localhost:5173/verify').replace(/\/$/, '')}/${encodeURIComponent(cert.certId)}`;
 
-      const attachments = pdfPath
+      const attachments = pdfPath && fs.existsSync(pdfPath)
         ? [{ filename: `${cert.certId}.pdf`, path: pdfPath }]
         : [];
 

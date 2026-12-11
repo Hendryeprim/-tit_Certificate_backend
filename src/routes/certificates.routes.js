@@ -9,7 +9,7 @@ import { prisma } from '../lib/prisma.js';
 import { computeCertificateHash, generateCertificateId } from '../lib/crypto.js';
 import { recordAudit } from '../lib/audit.js';
 import { generateAndSavePdf, getPdfFilePath, renderCertificateBuffer } from '../lib/pdfService.js';
-import { enqueueCertificateEmail } from '../lib/emailService.js';
+import { enqueueCertificateEmail, isSmtpConfigured } from '../lib/emailService.js';
 import { csrfProtection, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 
@@ -407,6 +407,11 @@ router.delete('/:certId', requireRole('ADMIN'), csrfProtection, async (req, res)
 
 // POST /api/certificates/:certId/email
 router.post('/:certId/email', csrfProtection, async (req, res) => {
+  if (!isSmtpConfigured()) {
+    return res.status(400).json({
+      error: 'Email (SMTP) is not configured on the server. Set SMTP_HOST, SMTP_USER, and SMTP_PASS in backend/.env.'
+    });
+  }
   const certId = req.params.certId.trim().toUpperCase();
   const cert = await prisma.certificate.findUnique({ where: { certId } });
   if (!cert) return res.status(404).json({ error: 'Certificate not found' });

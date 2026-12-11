@@ -23,7 +23,7 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   SMTP_USER: z.string().optional().default(''),
   SMTP_PASS: z.string().optional().default(''),
-  EMAIL_FROM: z.string().optional().default('Tamil Info Technology <noreply@tamilinfotech.com>')
+  EMAIL_FROM: z.string().optional().default('Tamil Info Technology <hr@tamilinfotechnology.com>')
 });
 
 const parsed = envSchema.safeParse(process.env);
