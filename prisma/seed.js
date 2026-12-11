@@ -34,7 +34,7 @@ async function main() {
 
   // 2. Seed First ADMIN & Sample ISSUER
   const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@dgltamilinfotech.com').toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@16042009';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@16052009';
   const adminHash = await bcrypt.hash(adminPassword, 12);
 
   const admin = await prisma.user.upsert({
