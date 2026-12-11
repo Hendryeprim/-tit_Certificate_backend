@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ISSUER
+}
+
+enum CertificateStatus {
+  VALID
+  REVOKED
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  passwordHash     String
+  role             Role      @default(ISSUER)
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean   @default(false)
+  failedLogins     Int       @default(0)
+  lockedUntil      DateTime?
+  active           Boolean   @default(true)
+  inviteToken      String?   @unique
+  inviteExpiresAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  certificatesIssued  Certificate[]        @relation("IssuedBy")
+  certificateVersions CertificateVersion[] @relation("EditedBy")
+  auditLogs           AuditLog[]
+}
+
+model Certificate {
+  id           String            @id @default(cuid())
+  certId       String            @unique
+  studentName  String
+  email        String?
+  gender       String            @default("she")
+  course       String
+  startDate    String
+  endDate      String
+  issueDate    String
+  duration     String
+  hours        String?
+  grade        String?
+  mode         String?
+  batch        String?
+  skills       String?
+  paragraph    String
+  template     String            @default("green-gold")
+  designJson   Json
+  status       CertificateStatus @default(VALID)
+  revokeReason String?
+  revokedAt    DateTime?
+  hash         String
+  pdfUrl       String?
+  version      Int               @default(1)
+  issuedById   String
+  issuedBy     User              @relation("IssuedBy", fields: [issuedById], references: [id])
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  versions  CertificateVersion[]
+  emailJobs EmailJob[]
+
+  @@index([studentName])
+  @@index([course])
+  @@index([batch])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model CertificateVersion {
+  id            String      @id @default(cuid())
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  version       Int
+  snapshotJson  Json
+  hash          String
+  reason        String
+  editedById    String
+  editedBy      User        @relation("EditedBy", fields: [editedById], references: [id])
+  createdAt     DateTime    @default(now())
+
+  @@unique([certificateId, version])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  certId    String?
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([action])
+  @@index([certId])
+  @@index([createdAt])
+}
+
+model Setting {
+  id               Int      @id @default(1)
+  instituteName    String   @default("TAMIL INFO TECHNOLOGY")
+  tagline          String   @default("Software Development, Training & Placements")
+  logoUrl          String?
+  idPrefix         String   @default("TIT")
+  verifyBaseUrl    String   @default("http://localhost:5173/verify")
+  signatory1Name   String   @default("P. Kumar")
+  signatory1Role   String   @default("Managing Director")
+  signatory1SigUrl String?
+  signatory2Name   String?  @default("R. Karthik")
+  signatory2Role   String?  @default("Lead Trainer")
+  signatory2SigUrl String?
+  contactEmail     String   @default("hr@tamilinfotechnology.com")
+  contactPhone     String   @default("+91 80567 80587")
+  updatedAt        DateTime @updatedAt
+}
+
+model EmailJob {
+  id            String      @id @default(cuid())
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  toEmail       String
+  status        EmailStatus @default(PENDING)
+  attempts      Int         @default(0)
+  lastError     String?
+  nextRunAt     DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([status, nextRunAt])
+}
